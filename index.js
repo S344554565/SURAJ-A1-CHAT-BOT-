@@ -5,9 +5,9 @@ const os = require("os");
 const OpenAI = require("openai");
 
 const PORT = process.env.PORT || 3000;
-const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || "").trim();
+const API_KEY = (process.env.OPENAI_API_KEY || "").trim();
 const BOT_NAME = "Suraj";
-const openai = OPENAI_API_KEY ? new OpenAI({ apiKey: OPENAI_API_KEY }) : null;
+const openai = API_KEY ? new OpenAI({ apiKey: API_KEY }) : null;
 
 const logs = [];
 let botStatus = "Starting...";
@@ -17,15 +17,11 @@ function addLog(type, text) {
   const entry = { time: new Date().toLocaleTimeString(), type, text: String(text) };
   logs.unshift(entry);
   if (logs.length > 60) logs.pop();
-  console.log(`[${entry.time}] [${type}] ${entry.text}`);
+  console.log("[" + entry.time + "] [" + type + "] " + entry.text);
 }
 
-process.on("unhandledRejection", (err) => {
-  addLog("ERROR", "UnhandledRejection: " + (err && err.message ? err.message : err));
-});
-process.on("uncaughtException", (err) => {
-  addLog("ERROR", "UncaughtException: " + (err && err.message ? err.message : err));
-});
+process.on("unhandledRejection", (e) => addLog("ERROR", "Unhandled: " + (e && e.message ? e.message : e)));
+process.on("uncaughtException", (e) => addLog("ERROR", "Uncaught: " + (e && e.message ? e.message : e)));
 
 const JOKES = [
   "Teacher: Bada hoke kya banoge? Student: Sir, aapke jaise bore nahi banunga.",
@@ -35,7 +31,7 @@ const JOKES = [
   "Mom: Padhai kar lo warna zindagi barbaad. Me: Relax mom, already barbaad hoon."
 ];
 
-const MASTI_LINES = [
+const MASTI = [
   "Oye hoye! Kya baat hai boss 😎",
   "Masti karte raho, par group me spam mat karna warna Suraj naraz ho jayega 👑",
   "Aaj ka mood: Full attitude, zero bakwaas 🔥",
@@ -51,7 +47,7 @@ const SHAYARI = [
   "Zindagi hai ek kahani, masti bhari aur sabse rangeeni.",
   "Dosti me na hisaab rakha, na koi shart rakhi, bas dil se nibhayi.",
   "Hasi bhi teri, baatein bhi teri, maza bhi tera, masti bhi teri.",
-  "Jo log muskurate hain wo kabhi purane nahi hote, sirf yaadon me jaane nahi hote.",
+  "Jo log muskurate hain wo kabhi purane nahi hote.",
   "Chand ko dekha, tujhe yaad kiya, phir chand ko sharma ke bola, tera swag zyada hai.",
   "Style wahi jo dil se aaye, baat wahi jo dil tak jaaye."
 ];
@@ -80,7 +76,7 @@ const FLIRTS = [
   "Aapki smile dekh ke lagta hai jaise Monday ko chhutti mil gayi. 😍"
 ];
 
-const WOULD_YOU_RATHER = [
+const BW = [
   "Mobile bina 1 saal rehna ya WiFi bina 1 mahina? 🤔",
   "100 crore paisa ya duniya ki sabse acchi shakal? 😂",
   "Group me hamesha last reply karna ya hamesha pehla online hona? 📱",
@@ -88,7 +84,7 @@ const WOULD_YOU_RATHER = [
   "Free pizza roz ya free recharge roz? 🍕"
 ];
 
-const EIGHT_BALL = [
+const BALL8 = [
   "Haan bhai, pakka! ✅",
   "Nahi, bhool jao! ❌",
   "Abhi time nahi hai, baad me poochho. 🤔",
@@ -98,11 +94,11 @@ const EIGHT_BALL = [
 ];
 
 const QUOTES = [
-  "“Masti karo, par izzat kabhi mat khona.” — Suraj 👑",
-  "“Jo log hasna jaante hain, wo kabhi akela nahi hote.” 😄",
-  "“Style wahi jo dil se aaye.” 🔥",
-  "“Dosti me hisaab nahi, sirf masti aur yaari.” 🤝",
-  "“Life me tension kam, smile zyada rakho.” ✨"
+  "Masti karo, par izzat kabhi mat khona. — Suraj 👑",
+  "Jo log hasna jaante hain, wo kabhi akela nahi hote. 😄",
+  "Style wahi jo dil se aaye. 🔥",
+  "Dosti me hisaab nahi, sirf masti aur yaari. 🤝",
+  "Life me tension kam, smile zyada rakho. ✨"
 ];
 
 const FACTS = [
@@ -121,13 +117,13 @@ const ROASTS = [
   "{name}, tu itna slow hai ki WiFi bhi tujhse tez chalta hai 📶"
 ];
 
-const SONG_FALLBACK = [
+const SONG_FB = [
   "🎵 Oye hoye masti chhaayi, sabki smile le aayi, Suraj ka group hai ye, dosti yahan hai chhaayi!",
   "🎵 Masti masti masti, poori raat masti, Suraj bhai zindabaad, group me sabki masti!",
   "🎵 Chalo gaayein, hasse, naachein, group me sab sang sang, masti ka ye geet sunayein!"
 ];
 
-const WELCOME_LINES = [
+const WELCOME = [
   "Swagat hai {name} ka is masti bhari group me! 🎉",
   "Oye hoye! {name} aa gaya, ab group aur bhi colorful ho gaya! 🌈",
   "Welcome {name}! Yahan full masti, full dhamaka! 🔥",
@@ -135,366 +131,273 @@ const WELCOME_LINES = [
   "Arre {name} bhai, aapka intezaar tha, ab maza aayega! 🎊"
 ];
 
-const SYSTEM_PROMPT = `Tumhara naam "${BOT_NAME}" (Stylish Boy) hai. Tum ek masti-bhare Facebook group chat bot ho. Style: cool, witty, Hinglish, chhote aur funny replies (max 2 lines). Motto: "I came to live out loud."`;
+const PROMPT = 'Tumhara naam "' + BOT_NAME + '" (Stylish Boy) hai. Tum ek masti-bhare Facebook group chat bot ho. Style: cool, witty, Hinglish, max 2 lines. Motto: "I came to live out loud."';
 
-const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const GF_NAMES = ["Riya", "Sneha", "Pooja", "Anjali", "Simran", "Kavya"];
+const BF_NAMES = ["Rahul", "Aman", "Rohit", "Suraj", "Karan", "Vicky"];
+const PRE = ["Chhota", "Bada", "Sasta", "Stylish", "King", "Don"];
+const SUF = ["Don", "Chacha", "Bhai", "Raja", "Master"];
 
-function cleanForTTS(text) {
-  return String(text)
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "")
-    .replace(/\n+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 190);
+function rand(a) {
+  return a[Math.floor(Math.random() * a.length)];
 }
 
-function tempFile(buffer, ext) {
-  const file = path.join(os.tmpdir(), `suraj_${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`);
-  fs.writeFileSync(file, buffer);
-  return file;
+function cleanTTS(t) {
+  return String(t).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "").replace(/\n+/g, " ").replace(/\s+/g, " ").trim().slice(0, 190);
 }
 
-function scheduleUnlink(file) {
-  setTimeout(() => {
-    try { fs.unlinkSync(file); } catch (_) {}
-  }, 8000);
+function tmpFile(buf, ext) {
+  const f = path.join(os.tmpdir(), "s_" + Date.now() + "_" + Math.floor(Math.random() * 9999) + "." + ext);
+  fs.writeFileSync(f, buf);
+  return f;
+}
+
+function unlinkLater(f) {
+  setTimeout(() => { try { fs.unlinkSync(f); } catch (e) {} }, 8000);
 }
 
 const app = express();
 app.use(express.json());
 
-const DASHBOARD_HTML = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Suraj AI — Masti Bot</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
-  body { min-height: 100vh; background: #140c08 url('/background.jpg') center/cover no-repeat fixed; display: flex; align-items: center; justify-content: center; padding: 20px; }
-  body::before { content: ""; position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(2px); }
-  .card { position: relative; z-index: 1; width: 100%; max-width: 520px; background: rgba(20,12,8,0.82); border: 1px solid rgba(255,255,255,0.18); border-radius: 20px; padding: 24px; color: #fff; box-shadow: 0 20px 50px rgba(0,0,0,0.6); backdrop-filter: blur(10px); }
-  .title { font-size: 28px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
-  .crown { color: #ff2b2b; }
-  .subtitle { color: #e6c9a8; font-style: italic; margin-top: 4px; font-size: 14px; }
-  .status-row { display: flex; justify-content: space-between; align-items: center; margin: 18px 0; padding: 12px 14px; background: rgba(255,255,255,0.08); border-radius: 12px; font-size: 14px; }
-  .badge { padding: 4px 10px; border-radius: 999px; background: #1db954; font-weight: 700; font-size: 12px; }
-  .badge.off { background: #d9534f; }
-  .logs-title { font-size: 14px; font-weight: 700; margin-bottom: 8px; color: #f5deb3; }
-  .logs { height: 260px; overflow-y: auto; background: rgba(0,0,0,0.45); border-radius: 12px; padding: 10px; font-size: 13px; line-height: 1.5; }
-  .log-item { padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.1); word-break: break-word; }
-  .log-time { color: #9e9e9e; margin-right: 6px; }
-  .log-type { font-weight: 700; margin-right: 6px; color: #ffb347; }
-  .footer { margin-top: 16px; font-size: 12px; color: #cfcfcf; text-align: center; }
-</style>
-</head>
-<body>
-  <div class="card">
-    <div class="title"><span class="crown">♛</span> Suraj AI</div>
-    <div class="subtitle">“I came to live out loud.” — Masti Group Bot</div>
-    <div class="status-row">
-      <span>Bot Status: <strong id="statusText">Loading...</strong></span>
-      <span id="statusBadge" class="badge">...</span>
-    </div>
-    <div class="logs-title">Live Activity Log</div>
-    <div class="logs" id="logsBox"></div>
-    <div class="footer">Group me <b>/help</b> bhejo commands ke liye</div>
-  </div>
-<script>
-async function refresh() {
-  try {
-    const res = await fetch('/api/status');
-    const data = await res.json();
-    document.getElementById('statusText').textContent = data.status;
-    const badge = document.getElementById('statusBadge');
-    const online = data.status.includes('Online');
-    badge.textContent = online ? 'ONLINE' : 'OFFLINE';
-    badge.className = 'badge' + (online ? '' : ' off');
-    const box = document.getElementById('logsBox');
-    box.innerHTML = data.logs.map(l =>
-      '<div class="log-item"><span class="log-time">' + l.time +
-      '</span><span class="log-type">[' + l.type + ']</span>' + l.text + '</div>'
-    ).join('') || '<div class="log-item">Abhi koi activity nahi...</div>';
-  } catch (e) {
-    document.getElementById('statusText').textContent = 'Server connect nahi hua';
-  }
-}
-refresh();
-setInterval(refresh, 2500);
-</script>
-</body>
-</html>`;
+const HTML = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Suraj AI</title><style>*{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}body{min-height:100vh;background:#140c08 url("/background.jpg") center/cover fixed;display:flex;align-items:center;justify-content:center;padding:20px}body::before{content:"";position:fixed;inset:0;background:rgba(0,0,0,.6)}.card{position:relative;z-index:1;width:100%;max-width:500px;background:rgba(20,12,8,.82);border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:24px;color:#fff}.title{font-size:26px;font-weight:800}.subtitle{color:#e6c9a8;font-style:italic;font-size:13px;margin-top:4px}.status-row{display:flex;justify-content:space-between;margin:16px 0;padding:12px;background:rgba(255,255,255,.08);border-radius:12px;font-size:14px}.badge{padding:4px 10px;border-radius:99px;background:#1db954;font-weight:700;font-size:12px}.badge.off{background:#d9534f}.logs{height:240px;overflow-y:auto;background:rgba(0,0,0,.45);border-radius:12px;padding:10px;font-size:13px;line-height:1.5}.log-item{padding:4px 0;border-bottom:1px dashed rgba(255,255,255,.1)}.footer{margin-top:14px;font-size:12px;color:#ccc;text-align:center}</style></head><body><div class="card"><div class="title">♛ Suraj AI</div><div class="subtitle">"I came to live out loud." — Masti Bot</div><div class="status-row"><span>Status: <strong id="st">Loading...</strong></span><span id="bg" class="badge">...</span></div><div class="logs" id="lb"></div><div class="footer">Group me /help bhejo</div></div><script>async function r(){try{const a=await fetch("/api/status"),d=await a.json();document.getElementById("st").textContent=d.status;const b=document.getElementById("bg"),o=d.status.includes("Online");b.textContent=o?"ONLINE":"OFFLINE";b.className="badge"+(o?"":" off");document.getElementById("lb").innerHTML=d.logs.map(x=>"<div class=log-item>["+x.time+"] ["+x.type+"] "+x.text+"</div>").join("")||"<div class=log-item>No activity</div>"}catch(e){}}r();setInterval(r,2500);</script></body></html>';
 
-app.get("/", (req, res) => res.send(DASHBOARD_HTML));
-
+app.get("/", (req, res) => res.send(HTML));
 app.get("/background.jpg", (req, res) => {
   const img = path.join(__dirname, "background.jpg");
   if (fs.existsSync(img)) res.sendFile(img);
-  else res.status(404).send("background.jpg missing");
+  else res.status(404).send("missing");
 });
-
 app.get("/api/status", (req, res) => {
-  res.json({ status: botStatus, botName: BOT_NAME, userID: botUserID, logs });
+  res.json({ status: botStatus, botName: BOT_NAME, userID: botUserID, logs: logs });
 });
+app.listen(PORT, "0.0.0.0", () => addLog("SYSTEM", "Online port " + PORT + " | Node " + process.version));
 
-app.listen(PORT, "0.0.0.0", () => {
-  addLog("SYSTEM", `Server online port ${PORT} par. Node: ${process.version}`);
-});
-
-async function getAIReply(userPrompt) {
-  if (!openai) throw new Error("OPENAI_API_KEY missing hai");
-  const completion = await openai.chat.completions.create({
+async function aiReply(p) {
+  if (!openai) throw new Error("OPENAI_API_KEY missing");
+  const c = await openai.chat.completions.create({
     model: "gpt-4o-mini",
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: userPrompt }
-    ],
+    messages: [{ role: "system", content: PROMPT }, { role: "user", content: p }],
     max_tokens: 140,
     temperature: 0.85
   });
-  return completion.choices[0].message.content.trim();
-}
-
-async function fetchTTS(text, lang = "hi") {
-  const speak = cleanForTTS(text);
-  const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang}&q=${encodeURIComponent(speak)}`;
-  const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
-  if (!res.ok) throw new Error("TTS HTTP " + res.status);
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (!buf.length) throw new Error("Empty TTS audio");
-  return buf;
+  return c.choices[0].message.content.trim();
 }
 
 async function sendVoice(api, event, text) {
-  const speak = cleanForTTS(text) || "Hmm";
+  const sp = cleanTTS(text) || "Hmm";
   try {
-    const buf = await fetchTTS(speak);
-    const file = tempFile(buf, "mp3");
-    await api.sendMessage(
-      { body: `🔊 Alexa: ${speak}`, attachment: fs.createReadStream(file) },
-      event.threadID
-    );
-    scheduleUnlink(file);
-    addLog("SENT", `Alexa voice: ${speak}`);
+    const u = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=hi&q=" + encodeURIComponent(sp);
+    const r = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0" } });
+    if (!r.ok) throw new Error("TTS " + r.status);
+    const buf = Buffer.from(await r.arrayBuffer());
+    const f = tmpFile(buf, "mp3");
+    await api.sendMessage({ body: "🔊 Alexa: " + sp, attachment: fs.createReadStream(f) }, event.threadID);
+    unlinkLater(f);
+    addLog("SENT", "Voice: " + sp);
   } catch (e) {
-    addLog("ERROR", "Alexa TTS fail: " + e.message);
-    await api.sendMessage(`🔊 Alexa: ${speak}`, event.threadID);
+    addLog("ERROR", "TTS: " + e.message);
+    await api.sendMessage("🔊 Alexa: " + sp, event.threadID);
   }
 }
 
-async function fetchGif(query) {
-  const key = process.env.GIPHY_API_KEY || "dc6zaTOxFJmzC";
-  const searchUrl = `https://api.giphy.com/v1/gifs/search?api_key=${key}&q=${encodeURIComponent(query)}&limit=25&rating=pg-13`;
-  const res = await fetch(searchUrl);
-  if (!res.ok) throw new Error("Giphy HTTP " + res.status);
-  const data = await res.json();
-  const arr = data.data || [];
-  if (!arr.length) throw new Error("GIF nahi mila");
-  const pick = rand(arr);
-  const gifUrl =
-    (pick.images && pick.images.original && pick.images.original.url) ||
-    (pick.images && pick.images.downsized && pick.images.downsized.url);
-  if (!gifUrl) throw new Error("GIF URL missing");
-  const gRes = await fetch(gifUrl);
-  if (!gRes.ok) throw new Error("GIF download HTTP " + gRes.status);
-  return Buffer.from(await gRes.arrayBuffer());
-}
-
-async function sendGif(api, event, query, body) {
+async function sendGif(api, event, q, body) {
   try {
-    const buf = await fetchGif(query);
-    const file = tempFile(buf, "gif");
-    await api.sendMessage(
-      { body: body || "😄", attachment: fs.createReadStream(file) },
-      event.threadID
-    );
-    scheduleUnlink(file);
-    addLog("SENT", `GIF (${query}) bheja`);
+    const k = process.env.GIPHY_API_KEY || "dc6zaTOxFJmzC";
+    const r = await fetch("https://api.giphy.com/v1/gifs/search?api_key=" + k + "&q=" + encodeURIComponent(q) + "&limit=20&rating=pg-13");
+    const d = await r.json();
+    const arr = d.data || [];
+    if (!arr.length) throw new Error("no gif");
+    const p = rand(arr);
+    const url = (p.images && p.images.original && p.images.original.url) || (p.images && p.images.downsized && p.images.downsized.url);
+    const g = await fetch(url);
+    const buf = Buffer.from(await g.arrayBuffer());
+    const f = tmpFile(buf, "gif");
+    await api.sendMessage({ body: body || "😄", attachment: fs.createReadStream(f) }, event.threadID);
+    unlinkLater(f);
   } catch (e) {
-    addLog("ERROR", "GIF fail: " + e.message);
-    await api.sendMessage((body || "") + "\n(GIF load nahi hua 😅)", event.threadID);
+    addLog("ERROR", "GIF: " + e.message);
+    await api.sendMessage((body || "") + "\n(GIF load nahi hua)", event.threadID);
   }
 }
 
 async function sendWelcome(api, event, name) {
-  const line = rand(WELCOME_LINES).replace("{name}", name);
-  await sendGif(api, event, "welcome friends", `👋 ${line}`);
-  await sendVoice(api, event, `Swagat hai ${name}, is masti bhari group me.`);
-  addLog("SENT", `Welcome -> ${name}`);
+  const line = rand(WELCOME).replace("{name}", name);
+  await sendGif(api, event, "welcome friends", "👋 " + line);
+  await sendVoice(api, event, "Swagat hai " + name + ", is masti bhari group me.");
 }
 
-async function handleCommand(api, event, cmd, args) {
-  const threadID = event.threadID;
+async function runCmd(api, event, cmd, args) {
+  const tid = event.threadID;
 
-  switch (cmd) {
-    case "/help": {
-      const msg =
-        `👑 ${BOT_NAME} (Stylish Boy) Commands:\n` +
-        `• /ai <sawal>\n• /alexa <baat> (ya "alexa kya kar rahi ho")\n` +
-        `• /song <topic>\n• /shayari /joke /masti /quote /fact\n` +
-        `• /taunt /roast /rate /nickname <naam>\n` +
-        `• /hug /slap /kiss /pat <naam>\n` +
-        `• /gf /bf /welcome <naam>\n` +
-        `• /truth /dare /flirt /8ball <sawal>\n` +
-        `• /coin /dice /bw /pic /say /ping /id`;
-      await api.sendMessage(msg, threadID);
-      break;
+  if (cmd === "/help") {
+    const m = "👑 " + BOT_NAME + " Commands:\n/ai <sawal>\n/alexa <baat>\n/song <topic>\n/shayari /joke /masti /quote /fact\n/taunt /roast /rate /nickname <naam>\n/hug /slap /kiss /pat <naam>\n/gf /bf /welcome <naam>\n/truth /dare /flirt /8ball <sawal>\n/coin /dice /bw /pic /say /ping /id";
+    return api.sendMessage(m, tid);
+  }
+
+  if (cmd === "/ai") {
+    if (!args) return api.sendMessage("Kuch likh: /ai kaise ho?", tid);
+    try { return api.sendMessage(await aiReply(args), tid); }
+    catch (e) { return api.sendMessage("AI busy hai 😅", tid); }
+  }
+
+  if (cmd === "/alexa") {
+    const q = (args || "").toLowerCase().trim();
+    if (!q) return api.sendMessage("Bolo: alexa kya kar rahi ho / alexa chuma do", tid);
+    const has = (...w) => w.some((x) => q.includes(x));
+
+    if (has("chuma", "chumma", "kiss", "pappi")) {
+      await sendVoice(api, event, "Ye lo chuma");
+      return sendGif(api, event, "kiss", "😘 Ye lo chuma!");
     }
-
-    case "/ai": {
-      if (!args) return api.sendMessage("Kuch likh na bhai: /ai kaise ho?", threadID);
-      try {
-        const reply = await getAIReply(args);
-        await api.sendMessage(reply, threadID);
-      } catch (e) {
-        addLog("ERROR", "AI: " + e.message);
-        await api.sendMessage("AI abhi busy hai 😅", threadID);
-      }
-      break;
+    if (has("hug", "gale", "jhappi")) {
+      await sendVoice(api, event, "Ye lo jhappi");
+      return sendGif(api, event, "hug", "🤗 Ye lo jhappi!");
     }
-
-    case "/alexa": {
-      const q = (args || "").toLowerCase().trim();
-      if (!q) return api.sendMessage("Bolo: alexa kya kar rahi ho / alexa chuma do", threadID);
-      const has = (...w) => w.some((x) => q.includes(x));
-
-      if (has("chuma", "chumma", "kiss", "pappi")) {
-        await sendVoice(api, event, "Ye lo chuma");
-        await sendGif(api, event, "kiss", "😘💋 Ye lo chuma!");
-        return;
-      }
-      if (has("hug", "gale", "jhappi")) {
-        await sendVoice(api, event, "Ye lo jhappi");
-        await sendGif(api, event, "hug", "🤗 Ye lo jhappi!");
-        return;
-      }
-      if (has("slap", "thappad")) {
-        await sendVoice(api, event, "Ye lo thappad");
-        await sendGif(api, event, "anime slap", "👋 Dhadam! Ye lo thappad 😂");
-        return;
-      }
-      if (has("pat", "shabash")) {
-        await sendVoice(api, event, "Shabash beta");
-        await sendGif(api, event, "head pat", "🫳 Shabash beta 😄");
-        return;
-      }
-      if (has("kya kar rahi", "kya kar rhi", "kya kr rhi")) {
-        await sendVoice(api, event, "Aapka intezar kar rahi hoon");
-        return;
-      }
-      if (has("kaise ho", "kaisi ho")) {
-        await sendVoice(api, event, "Main bilkul mast hoon, aap sunao");
-        return;
-      }
-      if (has("naam")) {
-        await sendVoice(api, event, "Mera naam Alexa hai, main is group ki masti queen hoon");
-        return;
-      }
-      if (has("time", "kitne baje")) {
-        const t = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-        await sendVoice(api, event, `Abhi ${t} baj rahe hain`);
-        return;
-      }
-      if (has("date")) {
-        const d = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
-        await sendVoice(api, event, `Aaj ${d} hai`);
-        return;
-      }
-      if (has("joke", "hasao")) {
-        await sendVoice(api, event, rand(JOKES));
-        return;
-      }
-      if (has("shayari")) {
-        await sendVoice(api, event, rand(SHAYARI));
-        return;
-      }
-      if (has("song", "gaana", "gana")) {
-        const topic = q.replace(/.*(song|gaana|gana)\s*/i, "").trim() || "masti";
-        return handleCommand(api, event, "/song", topic);
-      }
-      if (has("love", "pyar")) {
-        await sendVoice(api, event, "Aww, main bhi aapse bahut pyar karti hoon");
-        return;
-      }
-      try {
-        const ai = await getAIReply(`User ne Alexa se poocha: "${args}". Chhota witty Hinglish jawab jaise Alexa bol rahi ho.`);
-        await sendVoice(api, event, ai);
-      } catch {
-        await sendVoice(api, event, "Mujhe samajh nahi aaya, phir se bolo");
-      }
-      break;
+    if (has("slap", "thappad")) {
+      await sendVoice(api, event, "Ye lo thappad");
+      return sendGif(api, event, "anime slap", "👋 Ye lo thappad 😂");
     }
-
-    case "/song": {
-      const topic = (args || "masti").trim();
-      try {
-        const lyrics = await getAIReply(`Topic "${topic}" par 3-4 line ka funny Hinglish song likho. Sirf lyrics.`);
-        await api.sendMessage(`🎵 *Song — ${topic}*\n${lyrics}`, threadID);
-        await sendVoice(api, event, lyrics.replace(/\n/g, ", "));
-      } catch {
-        const fb = rand(SONG_FALLBACK);
-        await api.sendMessage(fb, threadID);
-        await sendVoice(api, event, fb.replace(/🎵/g, ""));
-      }
-      break;
+    if (has("pat", "shabash")) {
+      await sendVoice(api, event, "Shabash beta");
+      return sendGif(api, event, "head pat", "🫳 Shabash beta!");
     }
-
-    case "/welcome":
-      await sendWelcome(api, event, (args || "Naya Member").trim());
-      break;
-
-    case "/say":
-      if (args) await api.sendMessage(`🗣️ ${args}`, threadID);
-      break;
-
-    case "/pic": {
-      const imgPath = path.join(__dirname, "background.jpg");
-      if (!fs.existsSync(imgPath)) return api.sendMessage("background.jpg missing hai", threadID);
-      await api.sendMessage(
-        { body: `👑 ${BOT_NAME} — Stylish Boy\n"I came to live out loud."`, attachment: fs.createReadStream(imgPath) },
-        threadID
-      );
-      break;
+    if (has("kya kar rahi", "kya kar rhi", "kya kr rhi")) {
+      return sendVoice(api, event, "Aapka intezar kar rahi hoon");
     }
-
-    case "/joke": await api.sendMessage("😂 " + rand(JOKES), threadID); break;
-    case "/masti": await api.sendMessage(rand(MASTI_LINES), threadID); break;
-    case "/shayari": await api.sendMessage("✨ " + rand(SHAYARI), threadID); break;
-    case "/quote": await api.sendMessage("💬 " + rand(QUOTES), threadID); break;
-    case "/fact": await api.sendMessage("🧠 " + rand(FACTS), threadID); break;
-
-    case "/taunt": {
-      const n = args || "Bhai";
-      await api.sendMessage(rand([
-        `${n}, tera style sasta superhero jaisa hai 😂`,
-        `${n}, tu group ka WiFi hai — sabko chahiye par koi pasand nahi karta 📶😂`,
-        `${n}, tu itna slow hai ki snail bhi tujhe overtake kar le 🐌`
-      ]), threadID);
-      break;
+    if (has("kaise ho", "kaisi ho")) return sendVoice(api, event, "Main bilkul mast hoon, aap sunao");
+    if (has("naam")) return sendVoice(api, event, "Mera naam Alexa hai, main is group ki masti queen hoon");
+    if (has("time", "kitne baje")) {
+      const t = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+      return sendVoice(api, event, "Abhi " + t + " baj rahe hain");
     }
-
-    case "/roast":
-      await api.sendMessage("🔥 " + rand(ROASTS).replace("{name}", args || "Bhai"), threadID);
-      break;
-
-    case "/rate": {
-      const score = Math.floor(Math.random() * 101);
-      await api.sendMessage(`📊 ${args || "Tera swag"} rating: *${score}%*`, threadID);
-      break;
+    if (has("date")) {
+      const d = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+      return sendVoice(api, event, "Aaj " + d + " hai");
     }
-
-    case "/nickname": {
-      const n = (args || "Bhai").split(" ")[0];
-      const pre = ["Chhota", "Bada", "Sasta", "Stylish", "King", "Don"];
-      const suf = ["Don", "Chacha", "Bhai", "Raja", "Master"];
-      await api.sendMessage(`😎 Naya naam: *${rand(pre)} ${n} ${rand(suf)}*`, threadID);
-      break;
+    if (has("joke", "hasao")) return sendVoice(api, event, rand(JOKES));
+    if (has("shayari")) return sendVoice(api, event, rand(SHAYARI));
+    if (has("song", "gaana", "gana")) {
+      const tp = q.replace(/.*(song|gaana|gana)\s*/i, "").trim() || "masti";
+      return runCmd(api, event, "/song", tp);
     }
+    if (has("love", "pyar")) return sendVoice(api, event, "Aww, main bhi aapse bahut pyar karti hoon");
+    try {
+      const a = await aiReply('User ne Alexa se poocha: "' + args + '". Witty Hinglish jawab 1 line.');
+      return sendVoice(api, event, a);
+    } catch (e) {
+      return sendVoice(api, event, "Mujhe samajh nahi aaya, phir se bolo");
+    }
+  }
 
-    case "/hug": await sendGif(api, event, "hug", `🤗 ${BOT_NAME} ne ${args || "sabko"} ko hug diya!`); break;
-    case "/slap": await sendGif(api, event, "anime slap", `👋 Dhadam! ${args || "Bhai"} ko slap maara 😂`); break;
-    case "/kiss": await sendGif(api, event, "kiss", `😘 ${args || "Bhai"} ko virtual kiss!`); break;
-    case "/pat": await sendGif(api, event, "head pat", `🫳 ${args || "Bhai"} ke sar pe hath: Shabash beta!`); break;
+  if (cmd === "/song") {
+    const tp = (args || "masti").trim();
+    try {
+      const l = await aiReply('Topic "' + tp + '" par 3-4 line ka funny Hinglish song likho. Sirf lyrics.');
+      await api.sendMessage("🎵 Song - " + tp + "\n" + l, tid);
+      return sendVoice(api, event, l.replace(/\n/g, ", "));
+    } catch (e) {
+      const fb = rand(SONG_FB);
+      await api.sendMessage(fb, tid);
+      return sendVoice(api, event, fb.replace(/🎵/g, ""));
+    }
+  }
 
-    case "/gf": {
-      const names = ["Riya", "Sneha", "
+  if (cmd === "/welcome") return sendWelcome(api, event, (args || "Naya Member").trim());
+  if (cmd === "/say") { if (args) return api.sendMessage("🗣️ " + args, tid); return; }
+  if (cmd === "/pic") {
+    const p = path.join(__dirname, "background.jpg");
+    if (!fs.existsSync(p)) return api.sendMessage("background.jpg missing", tid);
+    return api.sendMessage({ body: "👑 " + BOT_NAME + ' — Stylish Boy\n"I came to live out loud."', attachment: fs.createReadStream(p) }, tid);
+  }
+  if (cmd === "/joke") return api.sendMessage("😂 " + rand(JOKES), tid);
+  if (cmd === "/masti") return api.sendMessage(rand(MASTI), tid);
+  if (cmd === "/shayari") return api.sendMessage("✨ " + rand(SHAYARI), tid);
+  if (cmd === "/quote") return api.sendMessage("💬 " + rand(QUOTES), tid);
+  if (cmd === "/fact") return api.sendMessage("🧠 " + rand(FACTS), tid);
+  if (cmd === "/taunt") {
+    const n = args || "Bhai";
+    return api.sendMessage(rand([
+      n + ", tera style sasta superhero jaisa hai 😂",
+      n + ", tu group ka WiFi hai — sabko chahiye par koi pasand nahi karta 📶😂",
+      n + ", tu itna slow hai ki snail bhi tujhe overtake kar le 🐌"
+    ]), tid);
+  }
+  if (cmd === "/roast") return api.sendMessage("🔥 " + rand(ROASTS).replace("{name}", args || "Bhai"), tid);
+  if (cmd === "/rate") return api.sendMessage("📊 " + (args || "Tera swag") + " rating: *" + Math.floor(Math.random() * 101) + "%*", tid);
+  if (cmd === "/nickname") {
+    const n = (args || "Bhai").split(" ")[0];
+    return api.sendMessage("😎 Naya naam: *" + rand(PRE) + " " + n + " " + rand(SUF) + "*", tid);
+  }
+  if (cmd === "/hug") return sendGif(api, event, "hug", "🤗 " + BOT_NAME + " ne " + (args || "sabko") + " ko hug diya!");
+  if (cmd === "/slap") return sendGif(api, event, "anime slap", "👋 Dhadam! " + (args || "Bhai") + " ko slap maara 😂");
+  if (cmd === "/kiss") return sendGif(api, event, "kiss", "😘 " + (args || "Bhai") + " ko virtual kiss!");
+  if (cmd === "/pat") return sendGif(api, event, "head pat", "🫳 " + (args || "Bhai") + " ke sar pe hath: Shabash beta!");
+  if (cmd === "/gf") return api.sendMessage("💘 " + (args || "Bhai") + " ki GF guess: *" + rand(GF_NAMES) + "* (" + Math.floor(Math.random() * 100) + "%) 😂", tid);
+  if (cmd === "/bf") return api.sendMessage("💘 " + (args || "Bhai") + " ke BF guess: *" + rand(BF_NAMES) + "* (" + Math.floor(Math.random() * 100) + "%) 😂", tid);
+  if (cmd === "/truth") return api.sendMessage("🕵️ Truth: " + rand(TRUTHS), tid);
+  if (cmd === "/dare") return api.sendMessage("🔥 Dare: " + rand(DARES), tid);
+  if (cmd === "/flirt") return api.sendMessage("😘 " + rand(FLIRTS), tid);
+  if (cmd === "/8ball") { if (args) return api.sendMessage("🎱 " + args + "\nJawab: " + rand(BALL8), tid); return; }
+  if (cmd === "/coin") return api.sendMessage("🪙 *" + (Math.random() < 0.5 ? "HEADS" : "TAILS") + "*", tid);
+  if (cmd === "/dice") return api.sendMessage("🎲 *" + (Math.floor(Math.random() * 6) + 1) + "*", tid);
+  if (cmd === "/bw") return api.sendMessage("🤔 Would You Rather:\n" + rand(BW), tid);
+  if (cmd === "/ping") return api.sendMessage("🏓 Pong! Online hoon bhai.", tid);
+  if (cmd === "/id") return api.sendMessage("🆔 Thread: " + event.threadID + "\n👤 Sender: " + event.senderID, tid);
+
+  addLog("RECV", "Unknown: " + cmd);
+}
+
+function normState(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (raw && Array.isArray(raw.cookies)) return raw.cookies;
+  if (raw && Array.isArray(raw.appState)) return raw.appState;
+  throw new Error("appstate array format me hona chahiye");
+}
+
+function loadState() {
+  if (process.env.APPSTATE_JSON) {
+    const s = process.env.APPSTATE_JSON.trim();
+    if (s.startsWith("[")) return normState(JSON.parse(s));
+    return normState(JSON.parse(Buffer.from(s, "base64").toString("utf8")));
+  }
+  const paths = ["/etc/secrets/appstate.json", path.join(__dirname, "appstate.json")];
+  for (const p of paths) {
+    if (fs.existsSync(p)) return normState(JSON.parse(fs.readFileSync(p, "utf8")));
+  }
+  throw new Error("appstate.json nahi mila");
+}
+
+function doLogin(fn, creds, opts) {
+  return new Promise((res, rej) => {
+    try {
+      const r = fn(creds, opts, (err, api) => err ? rej(err) : res(api));
+      if (r && typeof r.then === "function") r.then(res).catch(rej);
+    } catch (e) { rej(e); }
+  });
+}
+
+async function start() {
+  try {
+    const fca = require("@eryxenxdev/fca-v2");
+    const fn = typeof fca === "function" ? fca : (fca.login || fca.default);
+    if (typeof fn !== "function") throw new Error("login function missing");
+
+    const state = loadState();
+    addLog("SYSTEM", "FB login try...");
+    const api = await doLogin(fn, { appState: state }, { listenEvents: true, selfListen: false, forceLogin: false });
+
+    botUserID = api.getCurrentUserID();
+    botStatus = "Online ✅";
+    addLog("SYSTEM", "Login OK! ID: " + botUserID);
+
+    const listen = api.listenMqtt ? api.listenMqtt.bind(api) : api.listen.bind(api);
+
+    listen(async (err, ev) => {
+      if (err) return addLog("ERROR", err.message || String(err));
+      if (!ev) return;
+
+      if (ev.type === "log:subscribe") {
+        try {
+          const ps = (ev.logMessageData && ev.logMessageData.addedParticipants) || [];
+          const f = ps.filter((p) => p.userFbId !== botUserID);
+          if (f.length) await sendWelcome(api, ev, 
