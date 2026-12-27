@@ -1,0 +1,17 @@
+{
+  "name": "fb-suraj-bot",
+  "version": "3.0.0",
+  "description": "Suraj AI Masti Group Bot",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@eryxenxdev/fca-v2": "latest",
+    "express": "^4.19.2",
+    "openai": "^4.52.0"
+  }
+}
